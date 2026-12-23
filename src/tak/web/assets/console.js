@@ -197,6 +197,25 @@ window.TakConsole = (function () {
       request.onerror = () => console.warn(log, "could not open file storage:", request.error);
     }
 
+    // -- Scores and achievements (arcade.js; boot.js's own) -----------------------------------
+    // Fire-and-forget: loaded on the game's first report, and if it cannot be
+    // loaded the reports are dropped and the game never notices.
+    let arcadeQueue = [];
+    function arcade(request) {
+      if (arcadeQueue === null) {
+        if (window.TakArcade) window.TakArcade.handle(request);
+        return;
+      }
+      if (arcadeQueue.length < 50) arcadeQueue.push(request);
+      if (arcadeQueue.length > 1) return;
+      loadArcade(config.arcadeUrl || "/tak/arcade.js", function () {
+        const queued = arcadeQueue || [];
+        arcadeQueue = null;
+        if (!window.TakArcade) return;
+        queued.forEach(function (queuedRequest) { window.TakArcade.handle(queuedRequest); });
+      }, log);
+    }
+
     worker = new Worker(config.workerUrl || "/tak/console-worker.js");
     worker.onmessage = (event) => {
       const message = event.data;
@@ -206,6 +225,7 @@ window.TakConsole = (function () {
         case "err": write(message.text, "tak-console-stderr"); break;
         case "clear": screen.textContent = ""; break;
         case "waiting": setStatus(""); setWaiting(true); break;
+        case "arcade": arcade(message.request); break;
         case "files": keepFiles(message.files, message.deleted); break;
         case "nosave": write(message.msg + "\n", "tak-console-note"); break;
         case "exit":
@@ -280,6 +300,15 @@ window.TakConsole = (function () {
     const script = document.createElement("script");
     script.src = url;
     script.onload = () => { if (window.TakHall) window.TakHall.attach(window); };
+    document.head.appendChild(script);
+  }
+
+  function loadArcade(url, ready, log) {
+    if (window.TakArcade) { ready(); return; }
+    const script = document.createElement("script");
+    script.src = url;
+    script.onload = ready;
+    script.onerror = () => { console.warn(log, "scores could not be loaded from", url); ready(); };
     document.head.appendChild(script);
   }
 

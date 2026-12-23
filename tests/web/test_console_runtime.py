@@ -78,6 +78,7 @@ def test_the_worker_and_page_agree_on_the_message_protocol():
         "err",
         "clear",
         "waiting",
+        "arcade",
         "files",
         "nosave",
         "exit",
@@ -86,6 +87,22 @@ def test_the_worker_and_page_agree_on_the_message_protocol():
         assert "type: '%s'" % kind in worker, kind
         assert 'case "%s"' % kind in client, kind
     assert 'new Worker(config.workerUrl || "/tak/console-worker.js")' in client
+
+
+def test_a_console_game_has_the_same_arcade_bridge_as_any_other():
+    def bridge(name):
+        text = tak.web.readAsset(name)
+        start = text.index("globalThis.takArcade")
+        return "".join(text[start : text.index("};", start)].split())
+
+    def queue(name):
+        text = tak.web.readAsset(name)
+        start = text.index("let arcadeQueue")
+        return text[start : text.index("}, log);", start)].replace("loadArcade", "loadScript")
+
+    assert bridge("console-worker.js") == bridge("game-worker.js")
+    assert queue("console.js") == queue("boot.js")
+    assert "function loadArcade(" in tak.web.readAsset("console.js")
 
 
 def test_a_failed_restore_never_syncs():

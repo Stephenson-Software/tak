@@ -39,6 +39,9 @@ def test_boot_loads_arcade_js_only_when_a_game_reports():
 HARNESS = r"""
 globalThis.window = globalThis;
 const calls = [];
+const heard = [];
+globalThis.dispatchEvent = (event) => heard.push([event.type, event.detail]);
+if (!globalThis.CustomEvent) globalThis.CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o.detail; } };
 let session = { signedIn: true };
 let answers = [];       // statuses for the POSTs, in order; "fail" = network error
 globalThis.fetch = async (url, init) => {
@@ -62,15 +65,24 @@ const at = (url) => ({ protocol: url.split("//")[0], hostname: url.split("//")[1
   const out = {};
   const run = async (name, setup, reports) => {
     calls.length = 0;
+    heard.length = 0;
     setup();
     const results = [];
     for (const r of reports) results.push(await A.handle(r));
     await wait(30);
-    out[name] = { results, calls: calls.map((c) => ({ ...c })) };
+    out[name] = { results, calls: calls.map((c) => ({ ...c })), heard: heard.slice() };
   };
   const score = JSON.stringify({ kind: "score", board: "most-money", value: 12450, run: "r1" });
   const unlock = JSON.stringify({ kind: "unlock", achievement: "first-catch" });
+  await run("milestone", () => {}, [
+    JSON.stringify({ kind: "reached", milestone: "level-2" }),
+    JSON.stringify({ kind: "reached", milestone: "Level 2" }),
+    JSON.stringify({ kind: "reached" }),
+  ]);
 
+  await run("earlier", () => { A._setPlace(() => at("https://fishe.play.danielstephenson.dev")); session = { signedIn: true }; answers = []; }, [
+    JSON.stringify({ kind: "unlock", achievement: "first-catch", earlier: true }),
+  ]);
   await run("signedIn", () => { A._setPlace(() => at("https://fishe.play.danielstephenson.dev")); session = { signedIn: true }; answers = []; }, [score, unlock]);
   await run("signedOut", () => { A._setPlace(() => at("https://fishe.play.danielstephenson.dev")); session = { signedIn: false }; }, [score, unlock]);
   for (const [name, url] of [["localhost", "http://localhost:8000"], ["alias", "https://fishe.danielstephenson.dev"],
@@ -136,6 +148,24 @@ def test_nothing_is_sent_for_a_signed_out_player(runs):
     run = runs["signedOut"]
     assert run["results"] == [None, None]
     assert posts(run) == []
+
+
+def test_an_unlock_is_announced_to_the_page_signed_in_or_not(runs):
+    for name in ("signedIn", "signedOut"):
+        assert runs[name]["heard"] == [["arcade:reached", "first-catch"]]
+    assert runs["malformed"]["heard"] == []
+
+
+def test_an_unlock_earned_earlier_is_credited_but_not_announced(runs):
+    assert [c["url"].split("/v1/")[-1] for c in posts(runs["earlier"])] == [
+        "achievements/first-catch"
+    ]
+    assert runs["earlier"]["heard"] == []
+
+
+def test_a_milestone_is_announced_and_never_sent(runs):
+    assert runs["milestone"]["heard"] == [["arcade:reached", "level-2"]]
+    assert runs["milestone"]["calls"] == []
 
 
 @pytest.mark.parametrize(

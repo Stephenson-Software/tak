@@ -267,6 +267,10 @@ self.onmessage = async (event) => {
                 '(your earlier saves are untouched). Reloading the page usually fixes this.' });
         }
         globalThis.takConsoleClear = () => self.postMessage({ type: 'clear' });
+        // Scores, unlocks and milestones: the same bridge as game-worker.js's.
+        globalThis.takArcade = (request) => {
+            if (typeof request === 'string') self.postMessage({ type: 'arcade', request });
+        };
         // time.sleep() of our own. Pyodide picks its sleep strategy from the
         // browser it thinks it is in, and with a Safari user agent that path
         // tries to suspend the WebAssembly stack and dies with "SuspendError:

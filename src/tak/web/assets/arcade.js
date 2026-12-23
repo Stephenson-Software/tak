@@ -73,7 +73,8 @@ window.TakArcade = (function () {
       return { path: "/v1/scores/" + message.board, body: body };
     }
     if (message.kind === "unlock" && ID.test(message.achievement)) {
-      return { path: "/v1/achievements/" + message.achievement, body: {} };
+      return { path: "/v1/achievements/" + message.achievement, body: {},
+        reached: message.earlier === true ? null : message.achievement };
     }
     return null;
   }
@@ -98,12 +99,30 @@ window.TakArcade = (function () {
     setTimeout(function () { send(request, true); }, retryMs);
   }
 
+  // A milestone with no achievement behind it: nothing to send, only to announce.
+  function toMilestone(text) {
+    const message = JSON.parse(text);
+    return message && message.kind === "reached" && ID.test(message.milestone) ? message.milestone : null;
+  }
+
+  // Tell the page, not the service, which achievement was reached: arcade adds
+  // one to the game's total for the day, signed in or not, and nobody's name
+  // goes with it. Off arcade nothing listens.
+  function announce(id) {
+    try {
+      window.dispatchEvent(new CustomEvent("arcade:reached", { detail: id }));
+    } catch (e) { /* the report below still goes */ }
+  }
+
   // Send one report from the Worker. Returns a promise for tests; callers
   // ignore it. Resolves to the HTTP status, 0 for a network failure, or null
   // when nothing was sent.
   function handle(text) {
     try {
       const request = toRequest(text);
+      if (request && request.reached) announce(request.reached);
+      const milestone = toMilestone(text);
+      if (milestone) announce(milestone);
       if (!request || !onArcade() || typeof fetch !== "function") return Promise.resolve(null);
       return signedIn().then(function (known) {
         if (known === false) return null;
