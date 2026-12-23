@@ -126,7 +126,9 @@ class SaveFileManager:
         try:
             with open(primary_path, "r") as f:
                 primary_data = json.load(f)
-        except (json.JSONDecodeError, IOError, OSError) as error:
+        except (ValueError, OSError) as error:
+            # ValueError is both text that is not JSON and bytes that are not
+            # text at all (UnicodeDecodeError), which used to end the menu.
             return self._unreadable_save_metadata(primary_path, error)
 
         if not isinstance(primary_data, dict):

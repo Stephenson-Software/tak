@@ -179,6 +179,18 @@ def test_delete_of_a_missing_slot_does_not_flush(tmp_path, monkeypatch):
     assert calls == []
 
 
+def test_a_save_that_is_not_text_does_not_hide_the_others(tmp_path):
+    writeSlot(tmp_path, 1, content="")
+    (tmp_path / "slot_1" / "save.json").write_bytes(b"\xff\xfe{")
+    writeSlot(tmp_path, 2, content="{}")
+    m = SaveFileManager(str(tmp_path))
+    saves = m.list_save_files()
+    assert [save["slot"] for save in saves] == [1, 2]
+    assert saves[0]["metadata"]["unreadable"] is True
+    assert "unreadable" not in saves[1]["metadata"]
+    assert m.get_next_available_slot() == 3
+
+
 @pytest.mark.parametrize("content", ["", "{not json", "42", "[1, 2]"])
 def test_a_damaged_primary_file_keeps_the_slot_listed_and_claimed(tmp_path, content):
     writeSlot(tmp_path, 1, content=content)
