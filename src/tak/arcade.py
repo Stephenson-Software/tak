@@ -8,8 +8,9 @@ achievements it declared (in the gateway's ``config/play/boards.yaml``):
 
     arcade.submitScore("most-money", 12450)   # returns None; never raises
     arcade.unlock("first-catch")              # idempotent; never raises
+    arcade.reached("level-2")                 # a milestone; never raises
 
-Both calls are fire-and-forget. They never raise into the game and never wait
+All three calls are fire-and-forget. They never raise into the game and never wait
 for the network:
 
 - Under Pyodide, game-worker.js installs a ``takArcade`` global that posts the
@@ -21,8 +22,13 @@ for the network:
   not a ``https://<slug>.play.danielstephenson.dev`` game page, when the player
   is not signed in, or when the service is unreachable (one retry, then the
   request is dropped: a lost score is acceptable, a stalled game is not).
-- Anywhere else (the console and HTTP front-ends, tests) both calls are no-ops,
+- Anywhere else (the console and HTTP front-ends, tests) all three are no-ops,
   so a game calls them unconditionally.
+
+A milestone goes to the page only, never to the service: arcade adds one to the
+game's total for the day if the gateway's ``config/arcade/milestones.json``
+lists it, signed in or not, and nothing says who reached it. ``unlock`` does
+the same with the achievement's id, so don't call both for one thing.
 
 The client does not filter scores: it sends every submission and the service
 keeps each player's best. Scores are reported by the player's own browser and
@@ -94,15 +100,34 @@ def submitScore(board, value, run=None):
     return None
 
 
-def unlock(achievementId):
+def unlock(achievementId, earlier=False):
     """Unlock a declared achievement for the signed-in player, if any.
 
-    Idempotent: unlocking one the player already holds changes nothing.
-    Returns None and never raises.
+    Idempotent: unlocking one the player already holds changes nothing. Pass
+    ``earlier=True`` for what a save had already earned when it was loaded: the
+    player is credited as usual, but it is not counted as a milestone reached
+    today. Returns None and never raises.
     """
     try:
         if _isId(achievementId):
-            _post({"kind": "unlock", "achievement": achievementId})
+            message = {"kind": "unlock", "achievement": achievementId}
+            if earlier:
+                message["earlier"] = True
+            _post(message)
+    except Exception:
+        pass
+    return None
+
+
+def reached(milestone):
+    """Tell arcade the player got to ``milestone``, a declared milestone id.
+
+    For a game without an achievement at that point. Repeats are fine: arcade
+    counts each milestone once per visit. Returns None and never raises.
+    """
+    try:
+        if _isId(milestone):
+            _post({"kind": "reached", "milestone": milestone})
     except Exception:
         pass
     return None

@@ -87,3 +87,25 @@ def test_a_failing_page_never_reaches_the_game(fakeJs):
     fakeJs.takArcade = Recorder(fail=True)
     assert arcade.submitScore("most-money", 1) is None
     assert arcade.unlock("first-catch") is None
+
+
+def test_what_a_loaded_save_had_already_earned_is_marked_so(fakeJs):
+    fakeJs.takArcade = Recorder()
+    arcade.unlock("first-catch", earlier=True)
+    assert fakeJs.takArcade.requests == [
+        {"kind": "unlock", "achievement": "first-catch", "earlier": True}
+    ]
+
+
+def test_a_milestone_is_posted_to_the_page(fakeJs):
+    fakeJs.takArcade = Recorder()
+    assert arcade.reached("level-2") is None
+    for bad in ("", "Level 2", "level-2\n", None, 2):
+        assert arcade.reached(bad) is None
+    assert fakeJs.takArcade.requests == [{"kind": "reached", "milestone": "level-2"}]
+
+
+def test_a_milestone_never_reaches_the_game_as_an_error(fakeJs):
+    assert arcade.reached("level-2") is None  # no takArcade: an older worker
+    fakeJs.takArcade = Recorder(fail=True)
+    assert arcade.reached("level-2") is None

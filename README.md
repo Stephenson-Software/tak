@@ -11,7 +11,7 @@ Extracted from [FishE](https://github.com/Stephenson-Software/FishE). [Tidewater
 ## Install
 
 ```bash
-pip install "tak @ git+https://github.com/Stephenson-Software/tak@v0.5.0"
+pip install "tak @ git+https://github.com/Stephenson-Software/tak@v0.6.0"
 ```
 
 Python 3.8+. The only dependency is `jsonschema`.
@@ -319,12 +319,20 @@ arcade.unlock("first-catch")                       # idempotent; never raises
   the service refuses it (undeclared, out of bounds, no display name yet, `maxPerHour`), or after one
   retry 30 s later when the service is down or unreachable. Malformed calls (a bad id, a non-finite
   value) are ignored.
+- **`arcade.reached("level-2")` announces a milestone** where the game has no achievement for it. It
+  goes to the page only, never to the service.
+- **Unlocks are also milestones.** The page dispatches `arcade:reached` with the achievement's id on
+  every `unlock`, signed in or not. arcade adds one to that day's total for the game when the id is in
+  the gateway's `config/arcade/milestones.json`; nothing says who reached it.
+- **A loaded save's old achievements:** call `unlock(id, earlier=True)` for what the save had already earned.
+  The player is credited, and arcade does not count it as reached today.
 - **Send every score.** The client does not know the player's stored best, so it does not filter;
   the service keeps each player's best per board.
 - **Scores are forgeable.** They come from the player's browser, and every leaderboard is labelled
   "not verified". Do not attach anything of value to them.
-- The console runtime (unmodified console programs) has no `takArcade` bridge, so the calls are
-  no-ops there. Set `arcadeUrl` in `TakBoot.start` if `arcade.js` is served somewhere other than
+- The console runtime has the same bridge. A console program that does not depend on tak can use it
+  directly: `import js, json; js.takArcade(json.dumps({"kind": "reached", "milestone": "first-win"}))`,
+  in a `try`, since outside the browser there is no `js` module. Set `arcadeUrl` in `TakBoot.start` if `arcade.js` is served somewhere other than
   `/tak/arcade.js`.
 
 ## Back to the arcade hall
