@@ -45,13 +45,19 @@ def page(
     bundleUrl=DEFAULT_BUNDLE_URL,
     packages=(),
     footer="",
+    replies="",
 ):
     """The index.html for a console game.
 
     entry is the script to run as __main__, as a path inside the bundle (the
     same path it has in the repository). idbName names the IndexedDB database
     the program's files are kept in - unique per game, and never changed once
-    players have saves in it. footer is optional, already-safe HTML."""
+    players have saves in it. footer is optional, already-safe HTML.
+
+    replies is optional: a JavaScript regular expression that picks, out of
+    what the program last printed, the answers it is asking for ("YES or NO").
+    Each becomes a button above the input line, so a player on a phone need
+    not type. The input line stays."""
     if not entry or entry.startswith("/") or ".." in entry.split("/"):
         raise ValueError(
             "entry must be a relative path inside the bundle, got %r" % entry
@@ -66,6 +72,8 @@ def page(
         "elementId": "console",
         "logPrefix": "[%s]" % title,
     }
+    if replies:
+        config["replies"] = replies
     # </script> cannot appear inside the inline script, whatever the title says.
     configJson = json.dumps(config, indent=2, sort_keys=True).replace("</", "<\\/")
     taglineHtml = (

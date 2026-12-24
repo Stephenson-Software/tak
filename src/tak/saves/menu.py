@@ -10,13 +10,19 @@ how the slot gets reclaimed, so the reason says so.
 """
 
 DAMAGED_REASON = "can't be read - delete it to reuse the slot"
+FIRST_GAME = "Start a new game"
 
 
-def chooseSlot(userInterface, saveFileManager, title, describe):
+def chooseSlot(userInterface, saveFileManager, title, describe, welcome=None):
     """Run the menu until the player picks a slot or quits.
 
     describe(metadata) returns the text shown after "Load Slot N" for a
     readable slot - the game's summary of the run ("Loop 3, 6 facts").
+
+    Someone with no saves is here for the first time, and slots mean nothing
+    to them yet. A game that gives a ``welcome`` (its own name, say) has the
+    menu open under that instead of ``title`` then, with "Start a new game"
+    in place of "Create New Save (Slot 1)".
 
     Returns ("load", slot) for an existing save, ("new", slot) for a fresh
     one, or None if the player quit. On either slot result the manager's
@@ -46,8 +52,12 @@ def chooseSlot(userInterface, saveFileManager, title, describe):
             # The option is left out rather than refused after it is picked,
             # so a front-end that keeps answering the same number cannot loop.
             next_slot = None
+        # A first slot that is free with nothing listed: nobody has played here.
+        firstTime = welcome is not None and not save_files and next_slot == 1
         if next_slot is not None:
-            options.append("Create New Save (Slot %d)" % next_slot)
+            options.append(
+                FIRST_GAME if firstTime else "Create New Save (Slot %d)" % next_slot
+            )
             actions.append(("new", next_slot))
         if save_files:
             options.append("Delete a Save File")
@@ -55,7 +65,8 @@ def chooseSlot(userInterface, saveFileManager, title, describe):
         options.append("Quit")
         actions.append(("quit", None))
 
-        choice = int(userInterface.showOptions(title, options, unavailable))
+        heading = welcome if firstTime else title
+        choice = int(userInterface.showOptions(heading, options, unavailable))
         kind, arg = actions[choice - 1]
 
         if kind in ("load", "new"):

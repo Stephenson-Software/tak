@@ -59,6 +59,16 @@ def test_fresh_directory_offers_new_and_quit(tmp_path):
     assert ui.menus[0][1] == ["Create New Save (Slot 1)", "Quit"]
 
 
+def test_a_first_visit_is_welcomed_and_a_later_one_sees_the_saves(tmp_path):
+    ui = ScriptedUI(["1", "1"])
+    chooseSlot(ui, manager(str(tmp_path)), "Saves", describe, welcome="Tidewater")
+    writeSlot(str(tmp_path), 1, '{"loop": 7}')
+    chooseSlot(ui, manager(str(tmp_path)), "Saves", describe, welcome="Tidewater")
+    assert ui.menus[0][:2] == ("Tidewater", ["Start a new game", "Quit"])
+    assert ui.menus[1][0] == "Saves"
+    assert "Create New Save (Slot 2)" in ui.menus[1][1]
+
+
 def test_existing_slots_are_listed_with_the_games_summary(tmp_path):
     writeSlot(tmp_path, 2)
     m = manager(str(tmp_path))

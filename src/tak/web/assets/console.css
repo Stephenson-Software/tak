@@ -63,3 +63,19 @@
   color: #0d1117;
 }
 .tak-console-send:disabled { opacity: 0.45; }
+.tak-console-again { align-self: center; }
+.tak-console-replies { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.tak-console-replies:empty { display: none; }
+.tak-console-reply {
+  font: 15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  padding: 0.5rem 0.8rem;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 6px;
+  border: 1px solid var(--tak-console-accent);
+  background: transparent;
+  color: var(--tak-console-fg);
+  cursor: pointer;
+}
+.tak-console-reply:hover { background: #7fb0d022; }
+.tak-console-reply:focus-visible, .tak-console-again:focus-visible { outline: 2px solid var(--tak-console-fg); outline-offset: 2px; }

@@ -1,5 +1,7 @@
 import json
 import re
+import shutil
+import subprocess
 
 import pytest
 
@@ -98,7 +100,9 @@ def test_a_console_game_has_the_same_arcade_bridge_as_any_other():
     def queue(name):
         text = tak.web.readAsset(name)
         start = text.index("let arcadeQueue")
-        return text[start : text.index("}, log);", start)].replace("loadArcade", "loadScript")
+        return text[start : text.index("}, log);", start)].replace(
+            "loadArcade", "loadScript"
+        )
 
     assert bridge("console-worker.js") == bridge("game-worker.js")
     assert queue("console.js") == queue("boot.js")
@@ -124,3 +128,43 @@ def test_the_runtime_brings_its_own_blocking_sleep():
     assert "globalThis.takConsoleSleep" in worker
     assert "Atomics.wait(sleepCell, 0, 0, ms)" in worker
     assert "_time.sleep = _sleep" in worker
+
+
+def test_replies_are_passed_on_only_when_a_game_asks_for_them():
+    plain = _config(page(title="t", entry="main.py", idbName="x"))
+    assert "replies" not in plain
+    config = _config(
+        page(title="t", entry="main.py", idbName="x", replies=r"\bYES|NO\b")
+    )
+    assert config["replies"] == r"\bYES|NO\b"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+@pytest.mark.parametrize(
+    "said, pattern, buttons",
+    [
+        ("Do you want to go inside? YES or NO?", r"\b(?:YES|NO)\b", ["YES", "NO"]),
+        ("['DICE', 'FOUR', 'DICE']", "'([A-Z]{4})'", ["DICE", "FOUR"]),
+        ("What is its name?", r"\b(?:YES|NO)\b", []),
+        (" ".join("W%d" % n for n in range(31)), r"W\d+", []),  # too many to help
+    ],
+)
+def test_the_answers_offered_are_those_the_program_named(said, pattern, buttons):
+    client = tak.web.readAsset("console.js")
+    start = client.index("  const MOST_REPLIES")
+    code = client[start : client.index("  function start(config)", start)]
+    call = "console.log(JSON.stringify(repliesIn(%s, %s)))" % (
+        json.dumps(said),
+        json.dumps(pattern),
+    )
+    ran = subprocess.run(
+        ["node", "-e", code + call], stdout=subprocess.PIPE, check=True, timeout=60
+    )
+    assert json.loads(ran.stdout.decode()) == buttons
+
+
+def test_a_finished_game_can_be_played_again_with_a_button():
+    client = tak.web.readAsset("console.js")
+    ended = client[client.index('case "exit"') : client.index('case "error"')]
+    assert "playAgain()" in ended
+    assert '"click", () => location.reload()' in client
