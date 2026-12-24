@@ -92,7 +92,7 @@ syncBrowserSaves()   # no-op outside the browser; required after every write und
 
 `readMetadata` must not raise. It receives any save file that parsed to a JSON object, including an old or hand-edited one that lacks a field, and a `KeyError` from it passes straight out of `list_save_files()` and stops the save menu.
 
-`chooseSlot(ui, saves, "Tidewater", describe)` runs the opening menu — load, new, delete, quit — and returns `("load", n)`, `("new", n)` or `None`. A slot whose primary file will not parse stays listed as damaged and stays claimed, so a new game is never pointed at an occupied directory. `get_next_available_slot()` decides "free" from the disk, not from the list: any `slot_N` directory holding a file is taken even if the menu could not show it, and `chooseSlot` refuses to start a new run in a slot that holds files.
+`chooseSlot(ui, saves, "Tidewater", describe)` runs the opening menu — load, new, delete, quit — and returns `("load", n)`, `("new", n)` or `None`. With `welcome="Tidewater"` as well, a player who has no saves yet sees that heading and "Start a new game" instead of a numbered slot. A slot whose primary file will not parse stays listed as damaged and stays claimed, so a new game is never pointed at an occupied directory. `get_next_available_slot()` decides "free" from the disk, not from the list: any `slot_N` directory holding a file is taken even if the menu could not show it, and `chooseSlot` refuses to start a new run in a slot that holds files.
 
 In the browser, each sync writes the save directory's files to IndexedDB in one all-or-nothing transaction and never clears the store. A stored file is deleted only when this tab restored or saved it and the game then removed it (deleting a slot, a migration moving a file); a stored save the tab never had, such as one written by another tab, is left alone.
 
@@ -203,6 +203,10 @@ unique per game and must never change once players have saves under it. `page` a
 `/tak/console.css`, `/tak/console.js` and `/tak/console-worker.js`, which `tak.web.serve` and
 [arcade](https://github.com/Stephenson-Software/arcade) both serve. Like every tak browser build,
 it must be served cross-origin isolated.
+
+When the program has ended, the page offers a **Play again** button. `page(..., replies=...)` takes a
+JavaScript regular expression that picks the answers out of what the program last printed, such as
+`r"\b(?:YES|NO)\b"`; each becomes a button above the input line, so a phone's keyboard is not needed.
 
 ## Saves: download and load
 

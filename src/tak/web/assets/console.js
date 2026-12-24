@@ -8,6 +8,7 @@
 //     entry: 'main.py',               // the script to run, inside the bundle
 //     idbName: 'mygame-files',        // where the files it writes are kept
 //     elementId: 'console',           // optional; the element to draw into
+//     replies: '\\b[A-Z]{2,}\\b',      // optional; what in the program's words is an answer to it
 //   });
 //
 // Under the terminal goes a "Saves" control (saves.js, loaded from
@@ -34,6 +35,19 @@ window.TakConsole = (function () {
     if (className) node.className = className;
     if (text) node.textContent = text;
     return node;
+  }
+
+  // The answers a program's latest words offer, as `pattern` picks them out
+  // (its first group if it has one): each once, in order. None when nothing
+  // matches, and none when so much does that buttons would not help.
+  const MOST_REPLIES = 30;
+  function repliesIn(text, pattern) {
+    const found = [];
+    for (const match of text.matchAll(new RegExp(pattern, "g"))) {
+      const reply = (match[1] === undefined ? match[0] : match[1]).trim();
+      if (reply && !found.includes(reply)) found.push(reply);
+    }
+    return found.length > MOST_REPLIES ? [] : found;
   }
 
   function start(config) {
@@ -63,7 +77,13 @@ window.TakConsole = (function () {
     send.type = "submit";
     send.disabled = true;
     form.append(prompt, input, send);
-    root.append(status, screen, form);
+    // Buttons for the answers the program has just named, so that a phone's
+    // player need not type them. Only with config.replies.
+    const replies = element("div", "tak-console-replies");
+    replies.setAttribute("role", "group");
+    replies.setAttribute("aria-label", "Answers");
+    root.append(status, screen, replies, form);
+    let asked = "";   // what the program has said since it was last answered
     host.appendChild(root);
 
     function setStatus(message, isError) {
@@ -86,6 +106,7 @@ window.TakConsole = (function () {
       }
       rest = rest.replace(ANY_SEQUENCE, "");
       if (!rest) return;
+      if (!className) asked += rest;
       if (className) screen.appendChild(element("span", className, rest));
       else {
         const last = screen.lastChild;
@@ -99,7 +120,19 @@ window.TakConsole = (function () {
       input.disabled = !waiting;
       send.disabled = !waiting;
       root.classList.toggle("waiting", waiting);
-      if (waiting && !config.noAutofocus) {
+      replies.textContent = "";
+      if (waiting && config.replies) {
+        for (const reply of repliesIn(asked, config.replies)) {
+          const button = element("button", "tak-console-reply", reply);
+          button.type = "button";
+          button.addEventListener("click", () => answer(reply));
+          replies.appendChild(button);
+        }
+        if (replies.firstChild) scrollToEnd();   // the buttons took some of the pane's height
+      }
+      // On a touch screen focusing opens the keyboard, right over any answers offered.
+      const covers = replies.firstChild && matchMedia("(pointer: coarse)").matches;
+      if (waiting && !config.noAutofocus && !covers) {
         // preventScroll: on a phone, focusing must not jump the page around.
         try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
       }
@@ -158,14 +191,20 @@ window.TakConsole = (function () {
       Atomics.notify(meta, 0);
     }
 
+    function answer(line) {
+      if (input.disabled) return;
+      write(line + "\n", "tak-console-echo");
+      asked = "";
+      setWaiting(false);
+      sendLine(line);
+    }
+
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       if (input.disabled) return;
       const line = input.value;
       input.value = "";
-      write(line + "\n", "tak-console-echo");
-      setWaiting(false);
-      sendLine(line);
+      answer(line);
     });
     // Tapping anywhere on the terminal brings the keyboard back.
     screen.addEventListener("click", () => {
@@ -216,6 +255,16 @@ window.TakConsole = (function () {
       }, log);
     }
 
+    // Reloading is the whole of starting again: the program runs from its top.
+    function playAgain() {
+      const again = element("button", "tak-console-send tak-console-again", "Play again");
+      again.type = "button";
+      again.addEventListener("click", () => location.reload());
+      form.after(again);
+      scrollToEnd();
+      try { again.focus({ preventScroll: true }); } catch (e) { again.focus(); }
+    }
+
     worker = new Worker(config.workerUrl || "/tak/console-worker.js");
     worker.onmessage = (event) => {
       const message = event.data;
@@ -230,8 +279,9 @@ window.TakConsole = (function () {
         case "nosave": write(message.msg + "\n", "tak-console-note"); break;
         case "exit":
           setWaiting(false);
-          write("\n[The game has ended. Reload the page to play again.]\n", "tak-console-note");
+          write("\n[The game has ended.]\n", "tak-console-note");
           form.style.display = "none";
+          playAgain();
           break;
         case "error":
           setWaiting(false);
